@@ -1,0 +1,43 @@
+version: "3.9"
+
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.5
+    container_name: redpanda
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=1G
+      - --overprovisioned
+      # two listeners: INSIDE (for Docker network), OUTSIDE (for your Mac)
+      - --kafka-addr=INSIDE://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092
+      - --advertise-kafka-addr=INSIDE://redpanda:9092,OUTSIDE://localhost:19092
+      - --pandaproxy-addr=PLAINTEXT://0.0.0.0:8082
+      - --advertise-pandaproxy-addr=PLAINTEXT://redpanda:8082
+    ports:
+      - "9092:9092"    # inside listener (optional to expose)
+      - "19092:19092"  # outside listener for your host
+      - "9644:9644"    # Admin API
+      - "8082:8082"    # Pandaproxy (optional)
+    networks:
+      - redpanda_net
+
+  console:
+    image: docker.redpanda.com/redpandadata/console:v2.7.2
+    container_name: redpanda-console
+    depends_on:
+      - redpanda
+    environment:
+      # talk to the INSIDE listener
+      - KAFKA_BROKERS=redpanda:9092
+      - REDPANDA_ADMIN_API=http://redpanda:9644
+    ports:
+      - "8080:8080"    # Web UI
+    networks:
+      - redpanda_net
+
+networks:
+  redpanda_net:
+    driver: bridge
